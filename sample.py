@@ -4,7 +4,7 @@ from tokenizer import Tokenizer
 from model import Model
 
 BASE_DIR = Path(__file__).resolve().parent
-checkpoint_path = BASE_DIR / "checkpoints" / "head.pt"
+checkpoint_path = BASE_DIR / "checkpoints" / "attention.pt"
 
 saved = torch.load(checkpoint_path)
 

@@ -7,7 +7,6 @@ import torch.nn.functional as F
 class Model(nn.Module):
     def __init__(self, vocab_size: int, n_embd: int, n_head: int, block_size: int) -> None:
         super().__init__()
-        assert n_embd % n_head == 0, f"n_embd ({n_embd}) must divide evenly be n_head ({n_head})"
         self.vocab_size = vocab_size
         self.block_size = block_size
 
@@ -15,8 +14,7 @@ class Model(nn.Module):
         self.position_embedding = nn.Embedding(block_size, n_embd)
         self.output_layer = nn.Linear(n_embd, vocab_size)
 
-        head_size = n_embd // n_head
-        self.head = Head(head_size, n_embd, block_size)
+        self.attention = MultiHeadAttention(n_embd, n_head, block_size)
 
     def forward(self, x: torch.Tensor): # x: (B, T)
         T = x.shape[1]
@@ -24,7 +22,7 @@ class Model(nn.Module):
         position_ids = torch.arange(T, device=x.device)
         position_vectors = self.position_embedding(position_ids)
         combined = token_vectors + position_vectors
-        attended = self.head(combined)
+        attended = self.attention(combined)
         return self.output_layer(attended)
 
     @torch.no_grad()
@@ -65,6 +63,20 @@ class Head(nn.Module):
 
         return weights @ value_vectors
 
+class MultiHeadAttention(nn.Module):
+    def __init__(self, n_embd: int, n_head: int, block_size: int) -> None:
+        super().__init__()
+        assert n_embd % n_head == 0, f"n_embd ({n_embd}) must divide evenly be n_head ({n_head})"
+        head_size = n_embd // n_head
+        self.heads = nn.ModuleList([
+            Head(head_size, n_embd, block_size) for _ in range(n_head)
+        ])
+        self.mixing = nn.Linear(n_embd, n_embd)
+
+    def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
+        joined = torch.cat([head(x) for head in self.heads], dim=-1)
+
+        return self.mixing(joined)
 
 if __name__ == "__main__":
     from data import get_batch, tokenizer

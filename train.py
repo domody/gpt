@@ -9,9 +9,10 @@ torch.manual_seed(0)
 
 LEARNING_RATE = 1e-2
 B, T, STEPS, EVAL_BATCHES = 64, 64, 3000, 200
-N_EMBD, N_HEAD, BLOCK_SIZE = 32, 1, T
+N_EMBD, N_HEAD, BLOCK_SIZE = 32, 4, T
 model = Model(tokenizer.vocab_size, n_embd=N_EMBD, n_head=N_HEAD, block_size=BLOCK_SIZE)
 optimizer = AdamW(model.parameters(), LEARNING_RATE)
+print(sum(param.numel() for param in model.parameters()))
 
 @torch.no_grad()
 def estimate_loss(split: str):
@@ -53,7 +54,7 @@ for step in range(STEPS):
 BASE_DIR = Path(__file__).resolve().parent
 checkpoint_dir = BASE_DIR / "checkpoints"
 checkpoint_dir.mkdir(parents=True, exist_ok=True)
-checkpoint_path = checkpoint_dir / "head.pt"
+checkpoint_path = checkpoint_dir / "attention.pt"
 
 save = {
     "weights": model.state_dict(),
