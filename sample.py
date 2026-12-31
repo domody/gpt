@@ -7,12 +7,12 @@ device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cp
 print(f"Device: {device}")
 
 BASE_DIR = Path(__file__).resolve().parent
-checkpoint_path = BASE_DIR / "checkpoints" / "blocks.pt"
+checkpoint_path = BASE_DIR / "checkpoints" / "dropout.pt"
 
 saved = torch.load(checkpoint_path, map_location=device)
 
 tokenizer = Tokenizer(saved["chars"])
-model = Model(tokenizer.vocab_size, n_embd=saved["n_embd"], n_head=saved["n_head"], n_layer=saved["n_layer"], block_size=saved["block_size"])
+model = Model(tokenizer.vocab_size, n_embd=saved["n_embd"], n_head=saved["n_head"], n_layer=saved["n_layer"], block_size=saved["block_size"], dropout=saved["dropout"])
 model.to(device)
 model.load_state_dict(saved["weights"])
 model.eval()

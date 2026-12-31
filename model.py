@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 class Model(nn.Module):
-    def __init__(self, vocab_size: int, n_embd: int, n_head: int, n_layer: int, block_size: int) -> None:
+    def __init__(self, vocab_size: int, n_embd: int, n_head: int, n_layer: int, block_size: int, dropout: float) -> None:
         super().__init__()
         self.vocab_size = vocab_size
         self.block_size = block_size
@@ -15,7 +15,7 @@ class Model(nn.Module):
         self.output_layer = nn.Linear(n_embd, vocab_size)
 
         self.blocks = nn.Sequential(
-            *[Block(n_embd=n_embd, n_head=n_head, block_size=block_size) for _ in range(n_layer)]
+            *[Block(n_embd=n_embd, n_head=n_head, block_size=block_size, dropout=dropout) for _ in range(n_layer)]
         )
         self.final_norm = nn.LayerNorm(n_embd)
 
@@ -44,7 +44,7 @@ class Model(nn.Module):
 class Head(nn.Module):
     mask: torch.Tensor
 
-    def __init__(self, head_size: int, n_embd: int, block_size: int) -> None:
+    def __init__(self, head_size: int, n_embd: int, block_size: int, dropout: float) -> None:
         super().__init__()
         self.head_size = head_size
 
@@ -53,6 +53,8 @@ class Head(nn.Module):
         self.value = nn.Linear(n_embd, head_size, bias=False)
 
         self.register_buffer("mask", torch.tril(torch.ones(block_size, block_size)))
+
+        self.dropout = nn.Dropout(p=dropout)
 
     def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
         query_vectors = self.query(x)
@@ -63,41 +65,44 @@ class Head(nn.Module):
         scaled = scores * (1/math.sqrt(self.head_size))
         weights = scaled.masked_fill(self.mask[:scaled.shape[1], :scaled.shape[2]] == 0, -torch.inf)
         weights = F.softmax(weights, dim=-1)
+        dropped = self.dropout(weights)
 
-        return weights @ value_vectors
+        return dropped @ value_vectors
 
 class MultiHeadAttention(nn.Module):
-    def __init__(self, n_embd: int, n_head: int, block_size: int) -> None:
+    def __init__(self, n_embd: int, n_head: int, block_size: int, dropout: float) -> None:
         super().__init__()
         assert n_embd % n_head == 0, f"n_embd ({n_embd}) must divide evenly be n_head ({n_head})"
         head_size = n_embd // n_head
         self.heads = nn.ModuleList([
-            Head(head_size, n_embd, block_size) for _ in range(n_head)
+            Head(head_size, n_embd, block_size, dropout) for _ in range(n_head)
         ])
         self.mixing = nn.Linear(n_embd, n_embd)
+        self.dropout = nn.Dropout(p=dropout)
 
     def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
         joined = torch.cat([head(x) for head in self.heads], dim=-1)
-
-        return self.mixing(joined)
+        mixed = self.mixing(joined)
+        return self.dropout(mixed)
 
 class FeedForward(nn.Module):
-    def __init__(self, n_embd: int) -> None:
+    def __init__(self, n_embd: int, dropout: float) -> None:
         super().__init__()
         self.net = nn.Sequential(
             nn.Linear(n_embd, 4 * n_embd),
             nn.ReLU(),
             nn.Linear(4 * n_embd, n_embd),
+            nn.Dropout(p=dropout),
         )
 
     def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
         return self.net(x)
 
 class Block(nn.Module):
-    def __init__(self, n_embd: int, n_head: int, block_size: int) -> None:
+    def __init__(self, n_embd: int, n_head: int, block_size: int, dropout: float) -> None:
         super().__init__()
-        self.attention = MultiHeadAttention(n_embd, n_head, block_size)
-        self.feed_forward = FeedForward(n_embd)
+        self.attention = MultiHeadAttention(n_embd, n_head, block_size, dropout)
+        self.feed_forward = FeedForward(n_embd, dropout)
 
         self.attention_norm = nn.LayerNorm(n_embd)
         self.feed_forward_norm = nn.LayerNorm(n_embd)

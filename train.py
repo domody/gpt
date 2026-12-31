@@ -12,8 +12,8 @@ print(f"Device: {device}")
 
 LEARNING_RATE = 1e-2
 B, T, STEPS, EVAL_BATCHES = 64, 64, 3000, 200
-N_EMBD, N_HEAD, N_LAYER, BLOCK_SIZE = 32, 4, 3, T
-model = Model(tokenizer.vocab_size, n_embd=N_EMBD, n_head=N_HEAD, n_layer=N_LAYER, block_size=BLOCK_SIZE)
+N_EMBD, N_HEAD, N_LAYER, BLOCK_SIZE, DROPOUT = 32, 4, 3, T, 0.2
+model = Model(tokenizer.vocab_size, n_embd=N_EMBD, n_head=N_HEAD, n_layer=N_LAYER, block_size=BLOCK_SIZE, dropout=DROPOUT)
 model.to(device)
 optimizer = AdamW(model.parameters(), LEARNING_RATE)
 print(sum(param.numel() for param in model.parameters()))
@@ -58,7 +58,7 @@ for step in range(STEPS):
 BASE_DIR = Path(__file__).resolve().parent
 checkpoint_dir = BASE_DIR / "checkpoints"
 checkpoint_dir.mkdir(parents=True, exist_ok=True)
-checkpoint_path = checkpoint_dir / "blocks.pt"
+checkpoint_path = checkpoint_dir / "dropout.pt"
 
 save = {
     "weights": model.state_dict(),
@@ -67,6 +67,7 @@ save = {
     "n_head": N_HEAD,
     "n_layer": N_LAYER,
     "block_size": BLOCK_SIZE,
+    "dropout": DROPOUT,
     "chars": tokenizer.unique_chars,
 }
 
