@@ -9,7 +9,7 @@ input_path = BASE_DIR / "data" / "input.txt"
 with open(input_path, "r", encoding="utf-8") as file:
     data = file.read()
 
-tokenizer = Tokenizer()
+tokenizer = Tokenizer.from_file()
 encoded = tokenizer.encode(data)
 
 N = len(encoded)

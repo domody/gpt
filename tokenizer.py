@@ -5,13 +5,17 @@ BASE_DIR = Path(__file__).resolve().parent
 input_path = BASE_DIR / "data" / "input.txt"
 
 class Tokenizer:
-    def __init__(self) -> None:
+    def __init__(self, chars: list[str]) -> None:
+        self.unique_chars = chars
+        self.mappings = {char: i for i, char in enumerate(self.unique_chars)}
+        self.inverse = {i: char for char, i in self.mappings.items()}
+
+    @classmethod
+    def from_file(cls) -> "Tokenizer":
         with open(input_path, encoding="utf-8") as file:
             text = file.read()
 
-        self.unique_chars = sorted(set(text))
-        self.mappings = {char: i for i, char in enumerate(self.unique_chars)}
-        self.inverse = {i: char for char, i in self.mappings.items()}
+        return cls(sorted(set(text)))
 
     vocab_size = property(lambda self: len(self.unique_chars))
 
@@ -39,7 +43,7 @@ def expect_value_error(fn, *args, contains=None):
         raise AssertionError(f"{fn.__name__}{args} did not raise ValueError")
 
 if __name__ == "__main__":
-    tokenizer = Tokenizer()
+    tokenizer = Tokenizer.from_file()
 
     with open(input_path, encoding="utf-8") as file:
         text = file.read()
