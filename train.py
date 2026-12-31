@@ -9,8 +9,8 @@ torch.manual_seed(0)
 
 LEARNING_RATE = 1e-2
 B, T, STEPS, EVAL_BATCHES = 64, 64, 3000, 200
-
-model = Model(tokenizer.vocab_size)
+N_EMBD, BLOCK_SIZE = 32, T
+model = Model(tokenizer.vocab_size, N_EMBD, BLOCK_SIZE)
 optimizer = AdamW(model.parameters(), LEARNING_RATE)
 
 @torch.no_grad()
@@ -53,11 +53,13 @@ for step in range(STEPS):
 BASE_DIR = Path(__file__).resolve().parent
 checkpoint_dir = BASE_DIR / "checkpoints"
 checkpoint_dir.mkdir(parents=True, exist_ok=True)
-checkpoint_path = checkpoint_dir / "bigram.pt"
+checkpoint_path = checkpoint_dir / "embedding.pt"
 
 save = {
     "weights": model.state_dict(),
     "vocab_size": model.vocab_size,
+    "n_embd": N_EMBD,
+    "block_size": BLOCK_SIZE,
     "chars": tokenizer.unique_chars,
 }
 
