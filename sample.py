@@ -4,12 +4,12 @@ from tokenizer import Tokenizer
 from model import Model
 
 BASE_DIR = Path(__file__).resolve().parent
-checkpoint_path = BASE_DIR / "checkpoints" / "embedding.pt"
+checkpoint_path = BASE_DIR / "checkpoints" / "head.pt"
 
 saved = torch.load(checkpoint_path)
 
 tokenizer = Tokenizer(saved["chars"])
-model = Model(tokenizer.vocab_size, saved["n_embd"], saved["block_size"])
+model = Model(tokenizer.vocab_size, n_embd=saved["n_embd"], n_head=saved["n_head"], block_size=saved["block_size"])
 model.load_state_dict(saved["weights"])
 model.eval()
 while True:

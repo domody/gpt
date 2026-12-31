@@ -1,15 +1,22 @@
-﻿import torch
+﻿import math
+
+import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 class Model(nn.Module):
-    def __init__(self, vocab_size: int, n_embd: int, block_size: int) -> None:
+    def __init__(self, vocab_size: int, n_embd: int, n_head: int, block_size: int) -> None:
         super().__init__()
+        assert n_embd % n_head == 0, f"n_embd ({n_embd}) must divide evenly be n_head ({n_head})"
         self.vocab_size = vocab_size
         self.block_size = block_size
+
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
         self.position_embedding = nn.Embedding(block_size, n_embd)
         self.output_layer = nn.Linear(n_embd, vocab_size)
+
+        head_size = n_embd // n_head
+        self.head = Head(head_size, n_embd, block_size)
 
     def forward(self, x: torch.Tensor): # x: (B, T)
         T = x.shape[1]
@@ -17,7 +24,8 @@ class Model(nn.Module):
         position_ids = torch.arange(T, device=x.device)
         position_vectors = self.position_embedding(position_ids)
         combined = token_vectors + position_vectors
-        return self.output_layer(combined)
+        attended = self.head(combined)
+        return self.output_layer(attended)
 
     @torch.no_grad()
     def generate(self, x: torch.Tensor, max_new_tokens: int): # x: (B, T)
@@ -32,13 +40,39 @@ class Model(nn.Module):
         self.train(was_training)
         return x
 
+class Head(nn.Module):
+    mask: torch.Tensor
+
+    def __init__(self, head_size: int, n_embd: int, block_size: int) -> None:
+        super().__init__()
+        self.head_size = head_size
+
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+
+        self.register_buffer("mask", torch.tril(torch.ones(block_size, block_size)))
+
+    def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
+        query_vectors = self.query(x)
+        key_vectors = self.key(x)
+        value_vectors = self.value(x)
+
+        scores = query_vectors @ key_vectors.transpose(1, 2)
+        scaled = scores * (1/math.sqrt(self.head_size))
+        weights = scaled.masked_fill(self.mask[:scaled.shape[1], :scaled.shape[2]] == 0, -torch.inf)
+        weights = F.softmax(weights, dim=-1)
+
+        return weights @ value_vectors
+
+
 if __name__ == "__main__":
     from data import get_batch, tokenizer
 
     for i in range(20):
         torch.manual_seed(i)
         B, T, BATCHES = 64, 64, 20
-        model = Model(tokenizer.vocab_size, 32, T)
+        model = Model(tokenizer.vocab_size, n_embd=32, n_head=1, block_size=T)
         losses = []
 
         for _ in range(BATCHES):
