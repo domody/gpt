@@ -29,15 +29,29 @@ class Model(nn.Module):
         return self.output_layer(self.final_norm(hidden))
 
     @torch.no_grad()
-    def generate(self, x: torch.Tensor, max_new_tokens: int): # x: (B, T)
+    def generate(self, x: torch.Tensor, max_new_tokens: int, temperature: float = 1.0, top_k: int | None = None): # x: (B, T)
+        if temperature <= 0.0:
+            raise ValueError("Temperature must be greater than 0.")
+        if top_k is None or top_k >= self.vocab_size:
+            top_k = self.vocab_size
+        elif top_k <= 0:
+            raise ValueError("Top_k must be at least 1.")
+
         was_training = self.training
         self.eval()
+
         for _ in range(max_new_tokens):
             scores = self(x[:, -self.block_size:])
-            last = scores[:, -1, :]
-            probs = F.softmax(last, dim=-1)
+            last = scores[:, -1, :] / temperature
+
+            k = torch.topk(last, k=top_k, dim=-1)
+            threshold = k.values[:, -1:]
+            masked = last.masked_fill(last < threshold, -torch.inf)
+
+            probs = F.softmax(masked, dim=-1)
             next_id = torch.multinomial(probs, num_samples=1)
             x = torch.cat((x, next_id), dim=1)
+
         self.train(was_training)
         return x
 
