@@ -7,7 +7,7 @@ device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cp
 print(f"Device: {device}")
 
 BASE_DIR = Path(__file__).resolve().parent
-checkpoint_path = BASE_DIR / "checkpoints" / "dropout.pt"
+checkpoint_path = BASE_DIR / "checkpoints" / "full.pt"
 
 saved = torch.load(checkpoint_path, map_location=device)
 

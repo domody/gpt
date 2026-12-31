@@ -1,4 +1,5 @@
-﻿import torch
+﻿import time
+import torch
 from torch.optim import AdamW
 import torch.nn.functional as F
 from pathlib import Path
@@ -10,9 +11,9 @@ torch.manual_seed(0)
 device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 print(f"Device: {device}")
 
-LEARNING_RATE = 1e-2
-B, T, STEPS, EVAL_BATCHES = 64, 64, 3000, 200
-N_EMBD, N_HEAD, N_LAYER, BLOCK_SIZE, DROPOUT = 32, 4, 3, T, 0.2
+LEARNING_RATE = 3e-4
+B, T, STEPS, EVAL_BATCHES = 64, 256, 5000, 200
+N_EMBD, N_HEAD, N_LAYER, BLOCK_SIZE, DROPOUT = 384, 6, 6, T, 0.2
 model = Model(tokenizer.vocab_size, n_embd=N_EMBD, n_head=N_HEAD, n_layer=N_LAYER, block_size=BLOCK_SIZE, dropout=DROPOUT)
 model.to(device)
 optimizer = AdamW(model.parameters(), LEARNING_RATE)
@@ -37,6 +38,7 @@ def estimate_loss(split: str):
 
     return sum(losses) / len(losses)
 
+start = time.perf_counter()
 for step in range(STEPS):
     x, y = get_batch("train", B, T, device)
     logits = model(x)
@@ -46,7 +48,7 @@ for step in range(STEPS):
 
     loss = F.cross_entropy(logits_flat, targets_flat)
 
-    if step % 300 == 0 or step == STEPS - 1:
+    if step % 500 == 0 or step == STEPS - 1:
         train_estimate = estimate_loss("train")
         val_estimate = estimate_loss("val")
         print(f"[Step {step}]\nTrain: {train_estimate}\nVal: {val_estimate}")
@@ -55,10 +57,14 @@ for step in range(STEPS):
     loss.backward()
     optimizer.step()
 
+if device.type == "cuda":
+    torch.cuda.synchronize()
+print(f"Time on {device}: {time.perf_counter() - start:.1f}s")
+
 BASE_DIR = Path(__file__).resolve().parent
 checkpoint_dir = BASE_DIR / "checkpoints"
 checkpoint_dir.mkdir(parents=True, exist_ok=True)
-checkpoint_path = checkpoint_dir / "dropout.pt"
+checkpoint_path = checkpoint_dir / "full.pt"
 
 save = {
     "weights": model.state_dict(),
