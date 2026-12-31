@@ -15,6 +15,7 @@ class Model(nn.Module):
         self.output_layer = nn.Linear(n_embd, vocab_size)
 
         self.attention = MultiHeadAttention(n_embd, n_head, block_size)
+        self.feed_forward = FeedForward(n_embd)
 
     def forward(self, x: torch.Tensor): # x: (B, T)
         T = x.shape[1]
@@ -23,7 +24,8 @@ class Model(nn.Module):
         position_vectors = self.position_embedding(position_ids)
         combined = token_vectors + position_vectors
         attended = self.attention(combined)
-        return self.output_layer(attended)
+        feed_forward = self.feed_forward(attended)
+        return self.output_layer(feed_forward)
 
     @torch.no_grad()
     def generate(self, x: torch.Tensor, max_new_tokens: int): # x: (B, T)
@@ -77,6 +79,18 @@ class MultiHeadAttention(nn.Module):
         joined = torch.cat([head(x) for head in self.heads], dim=-1)
 
         return self.mixing(joined)
+
+class FeedForward(nn.Module):
+    def __init__(self, n_embd: int) -> None:
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(n_embd, 4 * n_embd),
+            nn.ReLU(),
+            nn.Linear(4 * n_embd, n_embd),
+        )
+
+    def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
+        return self.net(x)
 
 if __name__ == "__main__":
     from data import get_batch, tokenizer

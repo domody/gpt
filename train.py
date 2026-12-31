@@ -54,7 +54,7 @@ for step in range(STEPS):
 BASE_DIR = Path(__file__).resolve().parent
 checkpoint_dir = BASE_DIR / "checkpoints"
 checkpoint_dir.mkdir(parents=True, exist_ok=True)
-checkpoint_path = checkpoint_dir / "attention.pt"
+checkpoint_path = checkpoint_dir / "feed_forward.pt"
 
 save = {
     "weights": model.state_dict(),
