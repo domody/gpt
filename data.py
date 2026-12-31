@@ -14,7 +14,6 @@ encoded = tokenizer.encode(data)
 
 N = len(encoded)
 cutoff_index = int(N * CUT_OFF)
-print(cutoff_index, N - cutoff_index)
 
 splits = {
     "train": torch.tensor(encoded[:cutoff_index]),
@@ -41,6 +40,8 @@ if __name__ == "__main__":
             assert torch.equal(x[:, 1:], y[:, :-1]), f"shift broken in {split}"
 
     x, y = get_batch("train", 1, 64)
+    print(x)
+    print(y)
     print("x:", repr(tokenizer.decode(x[0].tolist())))
     print("y:", repr(tokenizer.decode(y[0].tolist())))
 
