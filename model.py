@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 class Model(nn.Module):
-    def __init__(self, vocab_size: int, n_embd: int, n_head: int, block_size: int) -> None:
+    def __init__(self, vocab_size: int, n_embd: int, n_head: int, n_layer: int, block_size: int) -> None:
         super().__init__()
         self.vocab_size = vocab_size
         self.block_size = block_size
@@ -14,18 +14,19 @@ class Model(nn.Module):
         self.position_embedding = nn.Embedding(block_size, n_embd)
         self.output_layer = nn.Linear(n_embd, vocab_size)
 
-        self.attention = MultiHeadAttention(n_embd, n_head, block_size)
-        self.feed_forward = FeedForward(n_embd)
+        self.blocks = nn.Sequential(
+            *[Block(n_embd=n_embd, n_head=n_head, block_size=block_size) for _ in range(n_layer)]
+        )
+        self.final_norm = nn.LayerNorm(n_embd)
 
     def forward(self, x: torch.Tensor): # x: (B, T)
         T = x.shape[1]
         token_vectors = self.token_embedding(x)
         position_ids = torch.arange(T, device=x.device)
         position_vectors = self.position_embedding(position_ids)
-        combined = token_vectors + position_vectors
-        attended = self.attention(combined)
-        feed_forward = self.feed_forward(attended)
-        return self.output_layer(feed_forward)
+        hidden = token_vectors + position_vectors
+        hidden = self.blocks(hidden)
+        return self.output_layer(self.final_norm(hidden))
 
     @torch.no_grad()
     def generate(self, x: torch.Tensor, max_new_tokens: int): # x: (B, T)
@@ -92,23 +93,15 @@ class FeedForward(nn.Module):
     def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
         return self.net(x)
 
-if __name__ == "__main__":
-    from data import get_batch, tokenizer
+class Block(nn.Module):
+    def __init__(self, n_embd: int, n_head: int, block_size: int) -> None:
+        super().__init__()
+        self.attention = MultiHeadAttention(n_embd, n_head, block_size)
+        self.feed_forward = FeedForward(n_embd)
 
-    for i in range(20):
-        torch.manual_seed(i)
-        B, T, BATCHES = 64, 64, 20
-        model = Model(tokenizer.vocab_size, n_embd=32, n_head=1, block_size=T)
-        losses = []
+        self.attention_norm = nn.LayerNorm(n_embd)
+        self.feed_forward_norm = nn.LayerNorm(n_embd)
 
-        for _ in range(BATCHES):
-            x, y = get_batch("train", B, T)
-            logits = model(x)
-
-            logits_flat = logits.flatten(0, 1)
-            targets_flat = y.flatten()
-
-            loss = F.cross_entropy(logits_flat, targets_flat)
-            losses.append(loss.item())
-
-        print(losses)
+    def forward(self, x: torch.Tensor): # x: (B, T, n_embd)
+        hidden = x + self.attention(self.attention_norm(x))
+        return hidden + self.feed_forward(self.feed_forward_norm(hidden))
