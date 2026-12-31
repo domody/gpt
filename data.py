@@ -20,13 +20,14 @@ splits = {
     "val": torch.tensor(encoded[cutoff_index:])
 }
 
-def get_batch(split: str, B: int, T: int):
+def get_batch(split: str, B: int, T: int, device: torch.device = torch.device("cpu")):
     d = splits[split]
     starts = torch.randint(len(d) - T, (B, ))
     x_list = [d[i : i + T] for i in starts]
     y_list = [d[i + 1: i + T + 1] for i in starts]
 
-    return (torch.stack(x_list), torch.stack(y_list))
+
+    return (torch.stack(x_list).to(device), torch.stack(y_list).to(device))
 
 
 if __name__ == "__main__":

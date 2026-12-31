@@ -7,10 +7,14 @@ from data import tokenizer, get_batch
 
 torch.manual_seed(0)
 
+device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
+print(f"Device: {device}")
+
 LEARNING_RATE = 1e-2
 B, T, STEPS, EVAL_BATCHES = 64, 64, 3000, 200
 N_EMBD, N_HEAD, N_LAYER, BLOCK_SIZE = 32, 4, 3, T
 model = Model(tokenizer.vocab_size, n_embd=N_EMBD, n_head=N_HEAD, n_layer=N_LAYER, block_size=BLOCK_SIZE)
+model.to(device)
 optimizer = AdamW(model.parameters(), LEARNING_RATE)
 print(sum(param.numel() for param in model.parameters()))
 
@@ -20,7 +24,7 @@ def estimate_loss(split: str):
     losses = []
 
     for _ in range(EVAL_BATCHES):
-        x, y = get_batch(split, B, T)
+        x, y = get_batch(split, B, T, device)
         logits = model(x)
 
         logits_flat = logits.flatten(0, 1)
@@ -34,7 +38,7 @@ def estimate_loss(split: str):
     return sum(losses) / len(losses)
 
 for step in range(STEPS):
-    x, y = get_batch("train", B, T)
+    x, y = get_batch("train", B, T, device)
     logits = model(x)
 
     logits_flat = logits.flatten(0, 1)
